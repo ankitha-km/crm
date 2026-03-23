@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Manager — React</title>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #e8e8e8;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="root"></div>
+
+  <script type="text/babel">
+
+    // ── Shared style helpers ──────────────────────────────
+    function btnStyle(bg, color, borderColor) {
+      return {
+        padding: "8px 18px", background: bg, color: color,
+        border: `1px solid ${borderColor || bg}`,
+        borderRadius: "8px", fontSize: "13px",
+        fontWeight: "500", cursor: "pointer"
+      };
+    }
+
+    const statStyle  = { flex: 1, padding: "10px 0", textAlign: "center" };
+    const statNum    = { fontSize: "18px", fontWeight: "700", color: "#111", lineHeight: 1 };
+    const statLabel  = { fontSize: "10px", color: "#bbb", textTransform: "uppercase", letterSpacing: "0.07em", marginTop: "3px" };
+
+    // ── Avatar ────────────────────────────────────────────
+    function Avatar({ name, size }) {
+      const initials = name.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase();
+      const colors = ["#5c6bc0","#26a69a","#ef5350","#42a5f5","#66bb6a","#ff7043","#ab47bc"];
+      const color = colors[name.charCodeAt(0) % colors.length];
+      return (
+        <div style={{
+          width: size, height: size, borderRadius: "50%",
+          background: color, color: "white",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: size * 0.35, fontWeight: "600", flexShrink: 0
+        }}>
+          {initials}
+        </div>
+      );
+    }
+
+    // ── StatusBadge ───────────────────────────────────────
+    function StatusBadge({ status }) {
+      const styles = {
+        Lead:     { background: "#EEEDFE", color: "#534AB7" },
+        Customer: { background: "#E1F5EE", color: "#0F6E56" },
+        Inactive: { background: "#F1EFE8", color: "#5F5E5A" }
+      };
+      const style = styles[status] || styles["Inactive"];
+      return (
+        <span style={{
+          ...style, fontSize: "11px", fontWeight: "500",
+          padding: "3px 10px", borderRadius: "999px", display: "inline-block"
+        }}>
+          {status}
+        </span>
+      );
+    }
+
+    // ── TagPill ───────────────────────────────────────────
+    function TagPill({ tag }) {
+      const styles = {
+        Work:   { background: "#E6F1FB", color: "#185FA5" },
+        Friend: { background: "#E1F5EE", color: "#0F6E56" },
+        Family: { background: "#FBEAF0", color: "#72243E" },
+        Client: { background: "#FAEEDA", color: "#854F0B" },
+        VIP:    { background: "#FCEBEB", color: "#A32D2D" }
+      };
+      const style = styles[tag] || { background: "#F1EFE8", color: "#5F5E5A" };
+      return (
+        <span style={{
+          ...style, fontSize: "11px", fontWeight: "500",
+          padding: "3px 9px", borderRadius: "999px",
+          display: "inline-block", marginRight: "4px", marginTop: "3px"
+        }}>
+          {tag}
+        </span>
+      );
+    }
+
+    // ── StatsBar ──────────────────────────────────────────
+    function StatsBar({ contacts }) {
+      const total     = contacts.length;
+      const leads     = contacts.filter(c => c.status === "Lead").length;
+      const customers = contacts.filter(c => c.status === "Customer").length;
+      return (
+        <div style={{ display: "flex", borderBottom: "1px solid #ececec", background: "white" }}>
+          <div style={statStyle}>
+            <div style={statNum}>{total}</div>
+            <div style={statLabel}>Total</div>
+          </div>
+          <div style={{ ...statStyle, borderLeft: "1px solid #ececec", borderRight: "1px solid #ececec" }}>
+            <div style={{ ...statNum, color: "#534AB7" }}>{leads}</div>
+            <div style={statLabel}>Leads</div>
+          </div>
+          <div style={statStyle}>
+            <div style={{ ...statNum, color: "#0F6E56" }}>{customers}</div>
+            <div style={statLabel}>Customers</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ── ContactRow ────────────────────────────────────────
+    function ContactRow({ contact, index, selected, onSelect }) {
+      return (
+        <div
+          onClick={() => onSelect(index)}
+          style={{
+            padding: "10px 14px", borderBottom: "1px solid #ececec",
+            cursor: "pointer",
+            background: selected === index ? "#eef2ff" : "transparent",
+            display: "flex", alignItems: "center", gap: "10px"
+          }}
+        >
+          <Avatar name={contact.name} size={34} />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: "13px", fontWeight: "600" }}>{contact.name}</div>
+            <div style={{ fontSize: "11px", color: "#999", marginBottom: "4px" }}>{contact.company || "No company"}</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "2px" }}>
+              <StatusBadge status={contact.status || "Lead"} />
+              {(contact.tags || []).map(tag => <TagPill key={tag} tag={tag} />)}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ── Field ─────────────────────────────────────────────
+    function Field({ label, value }) {
+      return (
+        <div style={{ marginBottom: "14px" }}>
+          <div style={{ fontSize: "10px", color: "#bbb", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "3px" }}>
+            {label}
+          </div>
+          <div style={{ fontSize: "14px", color: "#222" }}>{value || "—"}</div>
+        </div>
+      );
+    }
+
+    // ── DetailPanel ───────────────────────────────────────
+    function DetailPanel({ contact, index, onEdit, onDelete, onStatusChange }) {
+      if (!contact) {
+        return (
+          <p style={{ color: "#bbb", marginTop: "80px", textAlign: "center" }}>
+            Select a contact
+          </p>
+        );
+      }
+      return (
+        <div>
+          <Avatar name={contact.name} size={52} />
+          <div style={{ fontSize: "22px", fontWeight: "700", marginBottom: "4px", marginTop: "12px" }}>
+            {contact.name}
+          </div>
+          <div style={{ fontSize: "13px", color: "#999", marginBottom: "12px" }}>
+            {contact.company || "No company"}
+          </div>
+
+          {/* Status */}
+          <div style={{ marginBottom: "16px", display: "flex", alignItems: "center", gap: "10px" }}>
+            <StatusBadge status={contact.status || "Lead"} />
+            <select
+              value={contact.status || "Lead"}
+              onChange={e => onStatusChange(index, e.target.value)}
+              style={{
+                padding: "4px 8px", borderRadius: "6px",
+                border: "1px solid #ddd", fontSize: "12px",
+                color: "#555", outline: "none", cursor: "pointer"
+              }}
+            >
+              <option>Lead</option>
+              <option>Customer</option>
+              <option>Inactive</option>
+            </select>
+          </div>
+
+          {/* Tags */}
+          <div style={{ marginBottom: "16px" }}>
+            <div style={{ fontSize: "10px", color: "#bbb", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "6px" }}>Tags</div>
+            <div style={{ display: "flex", flexWrap: "wrap" }}>
+              {(contact.tags || []).length > 0
+                ? (contact.tags || []).map(tag => <TagPill key={tag} tag={tag} />)
+                : <span style={{ fontSize: "13px", color: "#bbb" }}>No tags</span>
+              }
+            </div>
+          </div>
+
+          <Field label="Email"   value={contact.email} />
+          <Field label="Phone"   value={contact.phone} />
+
+          {/* Notes */}
+          {contact.notes && (
+            <div style={{ marginBottom: "14px" }}>
+              <div style={{ fontSize: "10px", color: "#bbb", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "3px" }}>Notes</div>
+              <div style={{
+                fontSize: "14px", color: "#222", background: "#fafafa",
+                border: "1px solid #eee", borderRadius: "8px",
+                padding: "10px 12px", lineHeight: "1.6",
+                whiteSpace: "pre-wrap"
+              }}>
+                {contact.notes}
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: "flex", gap: "8px", marginTop: "24px" }}>
+            <button onClick={() => onEdit(index)}   style={btnStyle("#111", "white")}>Edit</button>
+            <button onClick={() => onDelete(index)} style={btnStyle("white", "#e74c3c", "#e74c3c")}>Delete</button>
+          </div>
+        </div>
+      );
+    }
+
+    // ── FormInput ─────────────────────────────────────────
+    function FormInput({ label, value, onChange, placeholder }) {
+      return (
+        <div style={{ marginBottom: "13px" }}>
+          <div style={{ fontSize: "10px", color: "#bbb", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "5px" }}>
+            {label}
+          </div>
+          <input
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            placeholder={placeholder}
+            style={{
+              width: "100%", padding: "9px 12px",
+              border: "1px solid #e0e0e0", borderRadius: "8px",
+              fontSize: "14px", outline: "none", fontFamily: "inherit"
+            }}
+          />
+        </div>
+      );
+    }
+
+    // ── ContactForm ───────────────────────────────────────
+    function ContactForm({ contact, index, onSave, onCancel }) {
+      const isEditing = contact !== null;
+
+      const [name,    setName]    = React.useState(isEditing ? contact.name    : "");
+      const [email,   setEmail]   = React.useState(isEditing ? contact.email   : "");
+      const [phone,   setPhone]   = React.useState(isEditing ? contact.phone   : "");
+      const [company, setCompany] = React.useState(isEditing ? contact.company : "");
+      const [status,  setStatus]  = React.useState(isEditing ? contact.status  : "Lead");
+      const [tags,    setTags]    = React.useState(isEditing ? (contact.tags  || []) : []);
+      const [notes,   setNotes]   = React.useState(isEditing ? (contact.notes || "") : "");
+
+      function toggleTag(tag) {
+        if (tags.includes(tag)) {
+          setTags(tags.filter(t => t !== tag));
+        } else {
+          setTags([...tags, tag]);
+        }
+      }
+
+      function handleSave() {
+        if (!name.trim()) { alert("Name is required!"); return; }
+        onSave({ name, email, phone, company, status, tags, notes }, index);
+      }
+
+      return (
+        <div>
+          <div style={{ fontSize: "17px", fontWeight: "600", marginBottom: "20px" }}>
+            {isEditing ? "Edit contact" : "New contact"}
+          </div>
+
+          <FormInput label="Name"    value={name}    onChange={setName}    placeholder="Priya Sharma" />
+          <FormInput label="Email"   value={email}   onChange={setEmail}   placeholder="priya@example.com" />
+          <FormInput label="Phone"   value={phone}   onChange={setPhone}   placeholder="+91 98765 43210" />
+          <FormInput label="Company" value={company} onChange={setCompany} placeholder="Infosys" />
+
+          {/* Status */}
+          <div style={{ marginBottom: "13px" }}>
+            <div style={{ fontSize: "10px", color: "#bbb", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "5px" }}>Status</div>
+            <select
+              value={status}
+              onChange={e => setStatus(e.target.value)}
+              style={{
+                width: "100%", padding: "9px 12px",
+                border: "1px solid #e0e0e0", borderRadius: "8px",
+                fontSize: "14px", outline: "none",
+                fontFamily: "inherit", color: "#222"
+              }}
+            >
+              <option>Lead</option>
+              <option>Customer</option>
+              <option>Inactive</option>
+            </select>
+          </div>
+
+          {/* Tags */}
+          <div style={{ marginBottom: "13px" }}>
+            <div style={{ fontSize: "10px", color: "#bbb", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "8px" }}>Tags</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+              {["Work", "Friend", "Family", "Client", "VIP"].map(tag => {
+                const isOn = tags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    onClick={() => toggleTag(tag)}
+                    style={{
+                      padding: "4px 12px", borderRadius: "999px",
+                      border: isOn ? "none" : "1px solid #ddd",
+                      background: isOn ? "#111" : "white",
+                      color: isOn ? "white" : "#666",
+                      fontSize: "12px", cursor: "pointer",
+                      fontWeight: isOn ? "500" : "400"
+                    }}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div style={{ marginBottom: "13px" }}>
+            <div style={{ fontSize: "10px", color: "#bbb", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "5px" }}>Notes</div>
+            <textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              placeholder="Any notes about this contact..."
+              rows={3}
+              style={{
+                width: "100%", padding: "9px 12px",
+                border: "1px solid #e0e0e0", borderRadius: "8px",
+                fontSize: "14px", outline: "none",
+                fontFamily: "inherit", color: "#222",
+                resize: "vertical", lineHeight: "1.5"
+              }}
+            />
+          </div>
+
+          <div style={{ display: "flex", gap: "8px", marginTop: "20px" }}>
+            <button onClick={handleSave} style={btnStyle("#111", "white")}>Save</button>
+            <button onClick={onCancel}   style={btnStyle("white", "#666", "#ddd")}>Cancel</button>
+          </div>
+        </div>
+      );
+    }
+
+    // ── App ───────────────────────────────────────────────
+    function App() {
+      const [contacts, setContacts] = React.useState(
+        JSON.parse(localStorage.getItem("contacts")) || [
+          { name: "Priya Sharma",  email: "priya@example.com",  phone: "+91 98765 43210", company: "Infosys",    status: "Customer", tags: ["Work", "VIP"],    notes: "Key account. Follow up every month.", createdAt: 1 },
+          { name: "Rahul Mehta",   email: "rahul@startup.io",   phone: "+91 87654 32109", company: "StartupIO",  status: "Lead",     tags: ["Client"],         notes: "Interested in the Pro plan.",         createdAt: 2 },
+          { name: "Ananya Bose",   email: "ananya@gmail.com",   phone: "+91 76543 21098", company: "Freelancer", status: "Inactive", tags: ["Friend", "Work"], notes: "",                                    createdAt: 3 }
+        ]
+      );
+
+      const [selected, setSelected] = React.useState(null);
+      const [view,     setView]     = React.useState("detail");
+      const [search,   setSearch]   = React.useState("");
+      const [sort,     setSort]     = React.useState("date");
+
+      React.useEffect(() => {
+        localStorage.setItem("contacts", JSON.stringify(contacts));
+      }, [contacts]);
+
+      function handleSave(data, index) {
+        const updated = [...contacts];
+        if (index !== undefined) {
+          updated[index] = { ...updated[index], ...data };
+        } else {
+          updated.push({ ...data, createdAt: Date.now() });
+          setSelected(updated.length - 1);
+        }
+        setContacts(updated);
+        setView("detail");
+      }
+
+      function handleDelete(index) {
+        if (!confirm("Delete " + contacts[index].name + "?")) return;
+        const updated = contacts.filter((_, i) => i !== index);
+        setContacts(updated);
+        setSelected(null);
+        setView("detail");
+      }
+
+      function handleStatusChange(index, newStatus) {
+        const updated = [...contacts];
+        updated[index] = { ...updated[index], status: newStatus };
+        setContacts(updated);
+      }
+
+      const filtered = contacts
+        .filter(c =>
+          c.name.toLowerCase().includes(search.toLowerCase()) ||
+          (c.company || "").toLowerCase().includes(search.toLowerCase()) ||
+          (c.email || "").toLowerCase().includes(search.toLowerCase())
+        )
+        .sort((a, b) =>
+          sort === "name"
+            ? a.name.localeCompare(b.name)
+            : (b.createdAt || 0) - (a.createdAt || 0)
+        );
+
+      return (
+        <div style={{
+          width: "820px", height: "560px", background: "white",
+          borderRadius: "14px", border: "1px solid #d5d5d5",
+          display: "flex", overflow: "hidden"
+        }}>
+
+          {/* Sidebar */}
+          <div style={{
+            width: "240px", borderRight: "1px solid #ececec",
+            background: "#f7f7f7", display: "flex", flexDirection: "column"
+          }}>
+
+            {/* Stats */}
+            <StatsBar contacts={contacts} />
+
+            {/* Header */}
+            <div style={{ padding: "12px 16px", borderBottom: "1px solid #ececec" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
+                <h2 style={{ fontSize: "15px", fontWeight: "600" }}>Contacts</h2>
+                <select
+                  value={sort}
+                  onChange={e => setSort(e.target.value)}
+                  style={{
+                    fontSize: "11px", color: "#888",
+                    border: "1px solid #ddd", borderRadius: "6px",
+                    padding: "3px 6px", outline: "none",
+                    background: "white", cursor: "pointer"
+                  }}
+                >
+                  <option value="date">Newest</option>
+                  <option value="name">A → Z</option>
+                </select>
+              </div>
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search..."
+                style={{
+                  width: "100%", padding: "7px 10px", marginBottom: "8px",
+                  border: "1px solid #ddd", borderRadius: "8px",
+                  fontSize: "13px", outline: "none", background: "white"
+                }}
+              />
+              <button
+                onClick={() => { setSelected(null); setView("form"); }}
+                style={{ ...btnStyle("#111", "white"), width: "100%" }}
+              >
+                + New contact
+              </button>
+            </div>
+
+            {/* Contact list */}
+            <div style={{ flex: 1, overflowY: "auto" }}>
+              {filtered.map((contact) => (
+                <ContactRow
+                  key={contact.createdAt}
+                  contact={contact}
+                  index={contacts.indexOf(contact)}
+                  selected={selected}
+                  onSelect={(idx) => { setSelected(idx); setView("detail"); }}
+                />
+              ))}
+              {filtered.length === 0 && (
+                <div style={{ padding: "16px", fontSize: "13px", color: "#aaa" }}>No results</div>
+              )}
+            </div>
+          </div>
+
+          {/* Main panel */}
+          <div style={{ flex: 1, padding: "28px 32px", overflowY: "auto" }}>
+            {view === "form" ? (
+              <ContactForm
+                contact={selected !== null ? contacts[selected] : null}
+                index={selected !== null ? selected : undefined}
+                onSave={handleSave}
+                onCancel={() => setView("detail")}
+              />
+            ) : (
+              <DetailPanel
+                contact={selected !== null ? contacts[selected] : null}
+                index={selected}
+                onEdit={(idx) => { setSelected(idx); setView("form"); }}
+                onDelete={handleDelete}
+                onStatusChange={handleStatusChange}
+              />
+            )}
+          </div>
+
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+
+  </script>
+
+</body>
+</html>
